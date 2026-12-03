@@ -4,7 +4,9 @@
 FROM node:22-alpine AS builder
 
 # Needed for Yarn to fetch git dependencies (e.g., GitHub shorthands)
-RUN apk add --no-cache git
+RUN apk add --no-cache git \
+    && git config --global url."https://github.com/".insteadOf "ssh://git@github.com/" \
+    && git config --global url."https://github.com/".insteadOf "git@github.com:"
 
 WORKDIR /app
 
@@ -31,7 +33,9 @@ RUN yarn workspace analytics build
 FROM node:22-alpine AS deps
 
 # Needed for Yarn to fetch git dependencies (e.g., GitHub shorthands)
-RUN apk add --no-cache git
+RUN apk add --no-cache git \
+    && git config --global url."https://github.com/".insteadOf "ssh://git@github.com/" \
+    && git config --global url."https://github.com/".insteadOf "git@github.com:"
 
 WORKDIR /app
 

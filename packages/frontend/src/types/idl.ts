@@ -8,8 +8,16 @@ export interface FunctionSpec {
   outputs: OutputSpec[];
 }
 
+export interface DeployedContractInfo {
+  methods: IDL;
+  fileName: string;
+  deployedAt: number;
+  /** Methods detected as view/pure in the source at deploy time (UI hint only). */
+  readOnlyMethods?: string[];
+}
+
 export interface ContractsDeployed {
-  [key: string]: IDL;
+  [key: string]: DeployedContractInfo;
 }
 
 interface InputSpec {

@@ -8,12 +8,11 @@ import { createPath } from "./utils";
 import { MessageType } from "vscode-languageserver-protocol";
 import { nanoid } from "nanoid";
 import { Contract, ContractsDeployed, IDL } from "@/types/idl";
-import { ICompiled, ICurrentWasm } from "@/types/contracts";
+import { ICompiled, ICurrentWasm, TxRecord } from "@/types/contracts";
 
 export const events = {
   setDialogSpinner: (context: Context, event: { show: boolean }) => {
     context.showSpinnerDialog = event.show;
-    
   },
   toggleFolder: (context: Context, event: { path: string }) => {
     const folder = get(context, event.path) as FolderType;
@@ -41,8 +40,8 @@ export const events = {
       }
     }
   },
-  addDeployedContract(context: Context, event: { basePath: string; name: string, contract: any }) {},
-  addFile(context: Context, event: { basePath: string; name: string; content: string }) {
+  addDeployedContract(context: Context, event: { basePath: string; name: string; contract: any }) {},
+  addFile(context: Context, event: { basePath: string; name: string; content: string; openInTab?: boolean }) {
     const path = createPath(event.basePath, event.name);
     const file = {
       type: ExpNodeType.FILE,
@@ -52,8 +51,10 @@ export const events = {
 
     set(context, path, file);
     context.files[path] = event.content;
-    context.currentFile = path;
-    events.addTab(context, { path });
+    if (event.openInTab ?? true) {
+      context.currentFile = path;
+      events.addTab(context, { path });
+    }
   },
   addFiles(context: Context, event: { basePath: string; files: { name: string; content: string }[] }) {
     for (const file of event.files) {
@@ -71,7 +72,6 @@ export const events = {
     } satisfies FolderType;
   },
 
-
   deleteFile(context: Context, event: { path: string; basePath: string }) {
     const folder = get(context, event.basePath) as FolderType;
     const file = get(context, event.path) as FileType;
@@ -79,7 +79,7 @@ export const events = {
     events.removeTab(context, { path: event.path });
     delete folder.items[file.name];
     delete context.files[event.path];
-    context.compiled = context.compiled.filter(c => c.path !== event.path)
+    context.compiled = context.compiled.filter((c) => c.path !== event.path);
   },
   deleteFolder(context: Context, event: { path: string }) {
     unset(context, event.path);
@@ -130,6 +130,15 @@ export const events = {
       message: event.message,
     });
   },
+  clearLogs(context: Context) {
+    context.logs = [];
+  },
+  addTransaction(context: Context, event: Omit<TxRecord, "id" | "timestamp">) {
+    context.transactions.push({ ...event, id: nanoid(), timestamp: Date.now() });
+  },
+  clearTransactions(context: Context) {
+    context.transactions = [];
+  },
   changeFontSize(context: Context, event: { fontSize: number }) {
     context.preferences.fontSize = isNaN(event.fontSize) ? 14 : event.fontSize;
   },
@@ -137,33 +146,38 @@ export const events = {
   // setContractIdl(context: Context, event: { idl: IDL }) {
   //   context.contract.methods = event.idl;
   // },
-  updateContract(context: Context, event: Partial<Contract>) {
-    const addr = event.address;
-    if(addr && Object.keys(context.contract.deployed).indexOf(addr || '') == -1) {
-      context.contract.deployed[addr] = context.contract.methods
+  updateContract(
+    context: Context,
+    event: Partial<Contract> & { fileName?: string; readOnlyMethods?: string[] },
+  ) {
+    const { readOnlyMethods, ...rest } = event;
+    const addr = rest.address;
+    if (addr && Object.keys(context.contract.deployed).indexOf(addr || "") == -1) {
+      context.contract.deployed[addr] = {
+        methods: context.contract.methods,
+        fileName: rest.fileName || "Unknown Contract",
+        deployedAt: Date.now(),
+        readOnlyMethods,
+      };
     }
-    Object.assign(context.contract, event);
+    Object.assign(context.contract, rest);
   },
 
-  deleteDeployed(context: Context, event: {addr: string}) {
-    console.log('[tur] remove deployed:', event.addr);
+  deleteDeployed(context: Context, event: { addr: string }) {
+    console.log("[tur] remove deployed:", event.addr);
     const copy = { ...context.contract.deployed };
-    console.log('[tur] copy:', copy, copy[event.addr]);
-
+    console.log("[tur] copy:", copy, copy[event.addr]);
     delete copy[event.addr];
     context.contract.deployed = copy;
-
   },
-  
-  addCompiled(context: Context, event: Partial<ICompiled>) {
-    const d = {} as ICompiled;
-    Object.assign(d, event);
-    const x = context.compiled.filter(c => c.path == event.path);
-    if(x.length == 0) context.compiled.push(d);
+
+  addCompiled(context: Context, event: Pick<ICompiled, "path" | "name">) {
+    context.compiled = context.compiled.filter((compiled) => compiled.path !== event.path);
+    context.compiled.push({ path: event.path, name: event.name, compiledAt: Date.now() });
   },
 
   updateCurrentWasm(context: Context, event: Partial<ICurrentWasm>) {
-    console.log('[tur] event updateCurrentWasm:', event)
-    Object.assign(context.currentWasm, event)
-  }
+    console.log("[tur] event updateCurrentWasm:", event);
+    Object.assign(context.currentWasm, event);
+  },
 };

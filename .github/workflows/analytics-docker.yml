@@ -48,5 +48,7 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            DATABASE_URL=postgresql://solang:solang@localhost:5438/solang_playground?schema=public
           cache-from: type=gha
           cache-to: type=gha,mode=max
